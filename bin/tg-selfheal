@@ -1,0 +1,19 @@
+#!/usr/bin/env bash
+# tg-selfheal: run the dependency + intake-mode self-check now (it also runs
+# automatically at the start of every bin/ entry point).
+#   tg-selfheal          check, fix what is missing, stay quiet when all is fine
+#   tg-selfheal --force  ignore the marker and run the full check again
+#   tg-selfheal --log    show the last lines of the self-heal log
+set -euo pipefail
+DIR="$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd)"
+PY="$DIR/.venv/bin/python"
+. "$DIR/bin/_selfheal.sh"
+_tgh_paths
+case "${1:-}" in
+  --log) tail -n 40 "$TGH_LOG" 2>/dev/null || echo "no log yet ($TGH_LOG)"; exit 0 ;;
+  --force) rm -f "$TGH_MARK" ;;
+  "") ;;
+  *) echo "usage: tg-selfheal [--force|--log]" >&2; exit 64 ;;
+esac
+tg_selfheal
+echo "tg-selfheal: ok"

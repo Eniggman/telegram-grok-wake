@@ -1,0 +1,9 @@
+#!/usr/bin/env bash
+# tg-cloud: manage the Serverless side (tgbridge/cloudcli.py).
+set -euo pipefail
+DIR="$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd)"
+PY="$DIR/.venv/bin/python"
+. "$DIR/bin/_selfheal.sh"; tg_selfheal || exit $?  # deps + intake mode self-check (v5.0)
+[ -x "$PY" ] || { echo "tg-bridge: dependencies are not installed; run $DIR/bin/tg-install" >&2; exit 2; }
+export PYTHONPATH="$DIR${PYTHONPATH:+:$PYTHONPATH}"
+exec "$PY" -m tgbridge.cloudcli "$@"

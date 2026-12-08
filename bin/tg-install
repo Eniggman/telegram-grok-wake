@@ -1,0 +1,32 @@
+#!/usr/bin/env bash
+# Install pinned dependencies: Python (.venv, requirements.txt with hashes) and the
+# Telegram Serverless CLI (serverless/node_modules from package-lock.json).
+#   tg-install              always (re)install both
+#   tg-install --if-needed  install only what is missing/unusable (used by self-heal)
+set -euo pipefail
+DIR="$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd)"
+IF_NEEDED=0
+[ "${1:-}" = "--if-needed" ] && IF_NEEDED=1
+VPY="$DIR/.venv/bin/python"
+
+if [ "$IF_NEEDED" = 1 ] && [ -x "$VPY" ] && "$VPY" -c 'import aiogram, tenacity, supervisor, PIL' >/dev/null 2>&1 \
+   && ! [ "$DIR/requirements.txt" -nt "$DIR/.venv/pyvenv.cfg" ]; then
+  echo "tg-bridge: Python dependencies already present"
+else
+  python3 -m venv "$DIR/.venv"
+  "$VPY" -m pip install --quiet --disable-pip-version-check --require-hashes -r "$DIR/requirements.txt"
+  "$VPY" -c 'import aiogram, tenacity, supervisor, PIL' || { echo "tg-bridge: Python dependencies are still not importable after install" >&2; exit 1; }
+  touch "$DIR/.venv/pyvenv.cfg"
+  echo "tg-bridge: Python dependencies installed into $DIR/.venv"
+fi
+if command -v npm >/dev/null 2>&1; then
+  if [ "$IF_NEEDED" = 1 ] && [ -x "$DIR/serverless/node_modules/.bin/tgcloud" ] \
+     && ! [ "$DIR/serverless/package-lock.json" -nt "$DIR/serverless/node_modules/.bin/tgcloud" ]; then
+    echo "tg-bridge: tgcloud CLI already present"
+  else
+    (cd "$DIR/serverless" && npm ci --silent --no-audit --no-fund)
+    echo "tg-bridge: tgcloud CLI installed into $DIR/serverless/node_modules"
+  fi
+else
+  echo "tg-bridge: npm not found; install Node.js 18+ and run: (cd $DIR/serverless && npm ci)" >&2
+fi
