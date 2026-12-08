@@ -1,0 +1,3 @@
+# Local install-specific files — do not package or commit
+xai-team-id
+.env
